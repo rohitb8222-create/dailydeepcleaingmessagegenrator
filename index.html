@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Road Cleaning Generator</title>
+    <style>
+        body { font-family: 'Arial', sans-serif; background-color: #f0f2f5; padding: 15px; margin: 0; }
+        .container { max-width: 500px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #1a5f7a; margin-bottom: 20px; }
+        .date-box { background: #eef2f3; padding: 10px; border-radius: 8px; margin-bottom: 20px; }
+        .loc-card { background: #fff; border: 1px solid #ddd; padding: 15px; border-radius: 10px; margin-bottom: 15px; position: relative; border-left: 5px solid #1a5f7a; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 13px; color: #444; }
+        input { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; margin-bottom: 12px; font-size: 14px; }
+        .stretch-inputs { display: flex; gap: 10px; }
+        .stretch-inputs input { margin-bottom: 5px; }
+        .btn-add { background: #3498db; color: white; border: none; padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+        .btn-copy { background: #27ae60; color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; }
+        .btn-remove { background: #ff4757; color: white; border: none; padding: 5px 10px; border-radius: 5px; position: absolute; right: 10px; top: 10px; font-size: 11px; }
+        #preview-box { margin-top: 25px; border-top: 2px solid #eee; padding-top: 15px; }
+        #output { white-space: pre-wrap; background: #fffbe6; padding: 15px; border: 1px solid #ffe58f; border-radius: 8px; font-size: 14px; line-height: 1.5; color: #000; min-height: 50px; }
+        .status { color: #27ae60; font-weight: bold; text-align: center; display: none; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🧹 Cleaning Drive</h2>
+
+    <div class="date-box">
+        <label>तारीख (Date):</label>
+        <input type="text" id="manualDate">
+    </div>
+
+    <div id="all-locations">
+        <div class="loc-card" id="card-1">
+            <label>Admin Ward:</label>
+            <input type="text" class="ward" placeholder="उदा. I">
+            <label>Street Name:</label>
+            <input type="text" class="street" placeholder="रस्त्याचे नाव">
+            
+            <label>Stretch (कुठून - कुठपर्यंत):</label>
+            <div class="stretch-inputs">
+                <input type="text" class="from-loc" placeholder="From...">
+                <input type="text" class="to-loc" placeholder="To...">
+            </div>
+
+            <label>In-Charge:</label>
+            <input type="text" class="charge" placeholder="प्रभारीचे नाव">
+            <label>Manpower:</label>
+            <input type="text" class="manpower" placeholder="रिकामे सोडल्यास दिसणार नाही">
+        </div>
+    </div>
+
+    <button class="btn-add" onclick="addNewLocation()">+ नवीन लोकेशन जोडा</button>
+    <button class="btn-copy" onclick="generateAndCopy()">मेसेज कॉपी करा (Copy)</button>
+    <div id="copyMsg" class="status">मेसेज कॉपी झाला! ✅</div>
+
+    <div id="preview-box">
+        <label>मेसेज प्रिव्ह्यू:</label>
+        <div id="output">माहिती भरून बटन दाबा...</div>
+    </div>
+</div>
+
+<script>
+    window.onload = function() {
+        const t = new Date();
+        document.getElementById('manualDate').value = String(t.getDate()).padStart(2,'0') + '/' + String(t.getMonth()+1).padStart(2,'0') + '/' + t.getFullYear();
+    };
+
+    let count = 1;
+    function addNewLocation() {
+        count++;
+        const div = document.createElement('div');
+        div.className = 'loc-card';
+        div.id = `card-${count}`;
+        div.innerHTML = `
+            <button class="btn-remove" onclick="removeLoc(${count})">X</button>
+            <label>Admin Ward:</label>
+            <input type="text" class="ward">
+            <label>Street Name:</label>
+            <input type="text" class="street">
+            <label>Stretch (कुठून - कुठपर्यंत):</label>
+            <div class="stretch-inputs">
+                <input type="text" class="from-loc" placeholder="From...">
+                <input type="text" class="to-loc" placeholder="To...">
+            </div>
+            <label>In-Charge:</label>
+            <input type="text" class="charge">
+            <label>Manpower:</label>
+            <input type="text" class="manpower">
+        `;
+        document.getElementById('all-locations').appendChild(div);
+    }
+
+    function removeLoc(id) {
+        document.getElementById(`card-${id}`).remove();
+    }
+
+    function generateAndCopy() {
+        const mDate = document.getElementById('manualDate').value;
+        let msg = `Respected Sir,\nToday (${mDate}), the Deep Road Cleaning Drive is planned at the following locations:\n\n`;
+
+        const cards = document.querySelectorAll('.loc-card');
+        let grouped = {};
+
+        cards.forEach(c => {
+            const w = c.querySelector('.ward').value.trim() || "N/A";
+            const s = c.querySelector('.street').value.trim();
+            const fromLoc = c.querySelector('.from-loc').value.trim();
+            const toLoc = c.querySelector('.to-loc').value.trim();
+            const ch = c.querySelector('.charge').value.trim();
+            const mp = c.querySelector('.manpower').value.trim();
+
+            if (s !== "") {
+                if (!grouped[w]) grouped[w] = [];
+                // Stretch format: From [A] To [B]
+                let stretchText = "";
+                if(fromLoc || toLoc) {
+                    stretchText = `From ${fromLoc} To ${toLoc}`;
+                }
+                grouped[w].push({ s, stretchText, ch, mp });
+            }
+        });
+
+        let serial = 1;
+        let checkData = false;
+
+        for (let ward in grouped) {
+            checkData = true;
+            msg += `Admin Ward: ${ward}\n`;
+            grouped[ward].forEach(item => {
+                msg += `${serial}. Street Name : ${item.s}\n`;
+                msg += `   Stretch : ${item.stretchText}\n`;
+                msg += `   In-Charge: ${item.ch}\n`;
+                if (item.mp !== "") {
+                    msg += `   Manpower Deployed: ${item.mp}\n`;
+                }
+                msg += `\n`;
+                serial++;
+            });
+        }
+
+        if (!checkData) {
+            alert("कृपया किमान एका रस्त्याचे नाव भरा!");
+            return;
+        }
+
+        const out = document.getElementById('output');
+        out.innerText = msg.trim();
+
+        const el = document.createElement('textarea');
+        el.value = msg.trim();
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+
+        const status = document.getElementById('copyMsg');
+        status.style.display = 'block';
+        setTimeout(() => { status.style.display = 'none'; }, 2000);
+    }
+</script>
+
+</body>
+</html>
